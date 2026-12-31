@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Bethenie Dies</title>
+<meta name="claude:search" content="A 3D third-person zombie survival shooter in a neon sunset city. Move, sprint and shoot through endless waves with keyboard or touch controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Monoton&family=Barlow:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b0f3a;color:#fff;font:600 16px Barlow,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;display:block}
+#hud{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:12px 16px;display:flex;justify-content:space-between;text-shadow:0 2px 4px #000;pointer-events:none}
+#bar{width:140px;height:10px;background:#0006;margin-top:4px}#hp{height:100%;width:100%;background:#ff3d9a}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#1b0f3acc;padding:20px}
+h1{font:400 clamp(44px,13vw,100px) Monoton,cursive;color:#ff3d9a;text-shadow:0 0 24px #ff3d9a;margin:0}
+button{font:600 18px Barlow,sans-serif;border:0;border-radius:40px;background:#2ee6d6;color:#14092b;padding:14px 32px;cursor:pointer}
+#fire{position:fixed;right:22px;bottom:calc(30px + env(safe-area-inset-bottom,0px));width:84px;height:84px;padding:0;background:#ff3d9acc;color:#fff;display:none}
+#stick{position:fixed;left:24px;bottom:calc(30px + env(safe-area-inset-bottom,0px));width:110px;height:110px;border-radius:50%;border:2px solid #fff6;display:none}
+#knob{position:absolute;left:32px;top:32px;width:46px;height:46px;border-radius:50%;background:#fff8}
+@media(pointer:coarse){#fire,#stick{display:block}}
+</style></head><body>
+<div id="hud"><div>Health<div id="bar"><div id="hp"></div></div></div><div id="info"></div></div>
+<div id="stick"><div id="knob"></div></div><button id="fire">Fire</button>
+<div id="menu"><h1>Bethenie Dies</h1><p id="msg">Survive the waves.<br>WASD to move, Shift to sprint, Space or click to shoot, drag to look.<br>On a phone: left stick, Fire button, swipe to look.</p><button id="go">Start game</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R=Math.random,$=id=>document.getElementById(id);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(65,1,.1,300);
+const ren=new THREE.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.shadowMap.enabled=true;document.body.prepend(ren.domElement);
+function size(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+onresize=size;size();
+scene.background=new THREE.Color(0xf2708f);scene.fog=new THREE.Fog(0xf2708f,30,110);
+scene.add(new THREE.HemisphereLight(0xffc4dd,0x2a1a55,.85));
+const sun=new THREE.DirectionalLight(0xffa860,.9);sun.position.set(20,30,-25);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55});sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mats={},mat=(c,basic)=>mats[c+''+basic]||(mats[c+''+basic]=basic?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshLambertMaterial({color:c}));
+const cube=new THREE.BoxGeometry(1,1,1);
+function box(p,w,h,d,c,x,y,z,basic){const m=new THREE.Mesh(cube,mat(c,basic));m.scale.set(w,h,d);m.position.set(x,y,z);m.castShadow=!basic;m.receiveShadow=true;p.add(m);return m}
+// city
+box(scene,200,1,200,0x34304a,0,-.5,0);
+for(let i=-40;i<=40;i+=6){box(scene,.3,.02,3,0xffd23f,0,.02,i,1);box(scene,3,.02,.3,0xffd23f,i,.02,0,1)}
+for(let i=0;i<48;i++){const s=i%4,t=(Math.floor(i/4)-5.5)*8.4,h=6+R()*18,x=s<2?t:(s==2?-50:50),z=s>1?t:(s?50:-50);
+ box(scene,7,h,7,[0x3a2a6b,0x51306f,0x23486b][i%3],x,h/2,z);
+ const f=new THREE.Group();f.position.set(x,0,z);f.rotation.y=[0,Math.PI,Math.PI/2,-Math.PI/2][s];scene.add(f);
+ for(let y=2;y<h-1;y+=2)for(let k=-2;k<=2;k+=2)if(R()<.6)box(f,1,1,.1,0xffe3a0,k,y,3.55,1);
+ box(f,5,.25,.2,i%2?0xff3d9a:0x2ee6d6,0,3,3.65,1)}
+for(let i=0;i<16;i++){const x=(i%2?1:-1)*(9+R()*28),z=(i%4<2?1:-1)*(9+R()*28);
+ box(scene,.4,6,.4,0x7a4b3a,x,3,z);for(let a=0;a<6;a++){const l=new THREE.Group();l.position.set(x,6,z);l.rotation.set(0,a*1.05,-.35);box(l,2.6,.1,.7,0x1f8a63,1.3,0,0);scene.add(l)}}
+// characters with jointed limbs
+function human(skin,shirt,pants){const g=new THREE.Group(),body=new THREE.Group();g.add(body);
+ box(body,.8,.9,.45,shirt,0,1.45,0);box(body,.5,.5,.5,skin,0,2.18,0);box(body,.54,.14,.54,0x22160f,0,2.48,0);
+ const limb=(x,y,len,w,c,end)=>{const j=new THREE.Group();j.position.set(x,y,0);box(j,w,len,w,c,0,-len/2,0);box(j,w+.03,.18,w+.08,end,0,-len,.02);body.add(j);return j};
+ g.u={body,aL:limb(-.53,1.85,.8,.23,shirt,skin),aR:limb(.53,1.85,.8,.23,shirt,skin),lL:limb(-.22,1,.92,.3,pants,0x111111),lR:limb(.22,1,.92,.3,pants,0x111111)};scene.add(g);return g}
+const hero=human(0xc98d65,0x2ee6d6,0x27345c);
+const gun=box(hero.u.aR,.14,.5,.2,0x15151a,0,-1,.08),flash=box(hero.u.aR,.3,.4,.3,0xfff1a0,0,-1.45,.08,1);flash.visible=false;
+let zs=[],fx=[],keys={},hp,wave,score,on=false,yaw=0,cool=0,shake=0,phase=0,firing=false,jx=0,jy=0;
+function spawn(){const a=R()*6.28,z=human(0x7fae6a,[0x6b3b3b,0x4a5568,0x7a6a3a][R()*3|0],0x2d2a33);z.position.set(Math.cos(a)*38,0,Math.sin(a)*38);
+ z.u.hp=3;z.u.speed=1.6+R()*1.5+wave*.12;z.u.t=R()*9;z.u.hit=0;z.u.dead=0;zs.push(z)}
+function nextWave(){wave++;for(let i=0;i<4+wave*2;i++)spawn()}
+function start(){zs.forEach(z=>scene.remove(z));zs=[];hp=100;wave=0;score=0;hero.position.set(0,0,0);yaw=0;keys={};on=true;$('menu').style.display='none';nextWave()}
+$('go').onclick=start;
+function burst(p,c,n){for(let i=0;i<n;i++){const m=box(scene,.12,.12,.12,c,p.x,p.y,p.z,1);fx.push({m,life:.6,v:new THREE.Vector3(R()*6-3,R()*5,R()*6-3)})}}
+function shoot(){cool=.22;shake=.12;flash.visible=true;setTimeout(()=>flash.visible=false,60);
+ const fwd=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));let best=null,bd=40;
+ for(const z of zs){if(z.u.dead)continue;const d=z.position.clone().sub(hero.position),l=d.length();if(d.normalize().dot(fwd)>.9&&l<bd){best=z;bd=l}}
+ const from=hero.position.clone().add(new THREE.Vector3(0,1.7,0)).addScaledVector(fwd,1);
+ const to=best?best.position.clone().setY(1.6):from.clone().addScaledVector(fwd,30);
+ const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([from,to]),new THREE.LineBasicMaterial({color:0xfff1a0}));scene.add(line);fx.push({m:line,life:.06});
+ if(best){yaw=Math.atan2(best.position.x-hero.position.x,best.position.z-hero.position.z);burst(to,0x9dff57,8);best.u.hit=.2;best.position.addScaledVector(fwd,.6);
+  if(--best.u.hp<=0){best.u.dead=.001;score+=100}}}
+onkeydown=e=>{keys[e.code]=true;if(e.code=='Space')e.preventDefault()};onkeyup=e=>keys[e.code]=false;onblur=()=>{keys={};firing=false};
+let look=null,lx=0;const cv=ren.domElement;
+cv.onpointerdown=e=>{look=e.pointerId;lx=e.clientX;if(e.pointerType=='mouse')firing=true};
+cv.onpointermove=e=>{if(e.pointerId==look){yaw-=(e.clientX-lx)*.008;lx=e.clientX}};
+cv.onpointerup=cv.onpointercancel=()=>{look=null;firing=false};
+const st=$('stick'),kn=$('knob');let sid=null;
+function joy(e){const r=st.getBoundingClientRect();let x=(e.clientX-r.left-55)/45,y=(e.clientY-r.top-55)/45,l=Math.max(1,Math.hypot(x,y));jx=x/l;jy=y/l;kn.style.transform=`translate(${jx*35}px,${jy*35}px)`}
+st.onpointerdown=e=>{sid=e.pointerId;st.setPointerCapture(sid);joy(e)};st.onpointermove=e=>{if(e.pointerId==sid)joy(e)};
+st.onpointerup=st.onpointercancel=()=>{sid=null;jx=jy=0;kn.style.transform=''};
+const fb=$('fire');fb.onpointerdown=e=>{fb.setPointerCapture(e.pointerId);firing=true};fb.onpointerup=fb.onpointercancel=()=>firing=false;
+const clock=new THREE.Clock(),camPos=new THREE.Vector3(0,4,-7);
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.05),u=hero.u;
+ if(on){
+  if(keys.ArrowLeft)yaw+=2.5*dt;if(keys.ArrowRight)yaw-=2.5*dt;
+  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-jy,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+jx;
+  const len=Math.min(1,Math.hypot(f,s)),run=keys.ShiftLeft||Math.hypot(jx,jy)>.95,spd=run?9:5.5;
+  if(len>.1){const n=Math.hypot(f,s);hero.position.x+=(Math.sin(yaw)*f-Math.cos(yaw)*s)/n*spd*len*dt;hero.position.z+=(Math.cos(yaw)*f+Math.sin(yaw)*s)/n*spd*len*dt;phase+=dt*spd*1.7}
+  hero.position.x=THREE.MathUtils.clamp(hero.position.x,-44,44);hero.position.z=THREE.MathUtils.clamp(hero.position.z,-44,44);
+  const sw=len>.1?Math.sin(phase)*(run?1.1:.7):0;
+  hero.rotation.y=yaw;u.lL.rotation.x=sw;u.lR.rotation.x=-sw;u.aL.rotation.x=-sw;
+  cool-=dt;if((firing||keys.Space)&&cool<=0)shoot();
+  u.aR.rotation.x=(firing||keys.Space)?-1.57-(cool>.12?.25:0):sw*.6;
+  u.body.position.y=len>.1?Math.abs(Math.sin(phase))*.12:Math.sin(clock.elapsedTime*2)*.03;u.body.rotation.x=run&&len>.1?.18:0;
+  for(let i=zs.length-1;i>=0;i--){const z=zs[i],q=z.u;
+   if(q.dead){q.dead+=dt;z.rotation.x=-Math.min(1.55,q.dead*q.dead*9);if(q.dead>1.2)z.position.y-=dt;if(q.dead>2.5){scene.remove(z);zs.splice(i,1)}continue}
+   q.t+=dt*q.speed*2.6;q.hit=Math.max(0,q.hit-dt);
+   const dx=hero.position.x-z.position.x,dz=hero.position.z-z.position.z,d=Math.hypot(dx,dz)||1;z.rotation.y=Math.atan2(dx,dz);
+   const near=d<1.4;if(!near&&!q.hit){z.position.x+=dx/d*q.speed*dt;z.position.z+=dz/d*q.speed*dt}else if(near){hp-=14*dt;shake=Math.max(shake,.08)}
+   q.lL.rotation.x=Math.sin(q.t)*.55;q.lR.rotation.x=-Math.sin(q.t)*.55;
+   q.aL.rotation.x=-1.5+Math.sin(q.t*(near?3:1))*(near?.7:.15);q.aR.rotation.x=-1.4-Math.sin(q.t*(near?3:1))*(near?.7:.15);
+   q.body.rotation.z=Math.sin(q.t*.5)*.14;q.body.rotation.x=q.hit?-.4:.2}
+  if(!zs.length){hp=Math.min(100,hp+30);nextWave()}
+  $('hp').style.width=Math.max(0,hp)+'%';$('info').textContent=`Wave ${wave}  |  Score ${score}`;
+  if(hp<=0){on=false;firing=false;$('menu').style.display='flex';$('msg').textContent=`You reached wave ${wave} with ${score} points.`;$('go').textContent='Play again'}
+ }
+ for(let i=fx.length-1;i>=0;i--){const p=fx[i];p.life-=dt;if(p.v){p.v.y-=12*dt;p.m.position.addScaledVector(p.v,dt)}
+  if(p.life<=0){scene.remove(p.m);if(p.m.isLine){p.m.geometry.dispose();p.m.material.dispose()}fx.splice(i,1)}}
+ const want=new THREE.Vector3(hero.position.x-Math.sin(yaw)*6+Math.cos(yaw)*1.2,3.8,hero.position.z-Math.cos(yaw)*6-Math.sin(yaw)*1.2);
+ camPos.lerp(want,1-Math.exp(-10*dt));cam.position.copy(camPos);shake*=Math.exp(-10*dt);cam.position.x+=(R()-.5)*shake;cam.position.y+=(R()-.5)*shake;
+ cam.lookAt(hero.position.x+Math.sin(yaw)*5,1.6,hero.position.z+Math.cos(yaw)*5);ren.render(scene,cam)}
+tick();
+</script></body></html>
